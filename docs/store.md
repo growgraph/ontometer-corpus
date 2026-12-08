@@ -30,6 +30,9 @@ only the objects the licence policy allows.
 
 ## Getting a store
 
+The public dataset `growgraph/ontometer-corpus` is not published yet; until it is, the `pull`
+below needs access to a remote that holds the objects.
+
 ```bash
 export ONTOMETER_STORE="$HOME/ontometer-store"
 ontometer-corpus store pull --store-remote hf://datasets/growgraph/ontometer-corpus \

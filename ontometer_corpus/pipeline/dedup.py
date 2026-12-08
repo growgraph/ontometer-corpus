@@ -70,10 +70,11 @@ About:
         evidence needs the sidecar store; without it the pass is skipped with
         a warning.
 
-    Pass E — An ontology declares something
-        A latest row declaring no class, property, individual or SKOS concept
-        (an import-only aggregator, an empty submission, a failed conversion)
-        loses is_latest_version: it is a pointer, not an ontology.
+    Pass E — An ontology declares a vocabulary
+        A latest row declaring no class, property or SKOS concept (an
+        import-only aggregator, an empty submission, a failed conversion, a
+        file of instance data only) loses is_latest_version: it is not an
+        ontology.
 
     Winner election within a group (no registry is treated as inherently more
     authoritative than another):
@@ -140,20 +141,20 @@ def _dup_key(row) -> str | None:
     return row["content_hash"]
 
 
-_TERM_COUNTS = (
+#: The counts that make a copy an ontology: the vocabulary it declares.
+#: Individuals are left out, so a file of instance data alone is not one.
+_VOCABULARY_COUNTS = (
     "class_count",
     "property_count",
-    "individual_count",
-    "declared_individual_count",
     "skos_concept_count",
 )
 
 
 def _is_stub(row) -> bool:
-    """A parsed copy with no classes, properties, individuals or SKOS concepts
-    (a failed conversion, an empty submission): never the copy to measure
-    while a populated one exists."""
-    return not any(row[c] for c in _TERM_COUNTS)
+    """A parsed copy declaring no class, property or SKOS concept (a failed
+    conversion, an empty submission, a file of instance data only): never
+    the copy to measure while a populated one exists."""
+    return not any(row[c] for c in _VOCABULARY_COUNTS)
 
 
 def _flatten_canonical_chains(conn) -> int:
@@ -428,10 +429,10 @@ def run_dedup(
             f"ontologies; {undecided} IRIs undecided (sidecar missing or unreadable)"
         )
 
-    # ---- Pass E: An ontology declares something -----------------------
+    # ---- Pass E: An ontology declares a vocabulary --------------------
     counts["stubs_dropped"] = drop_stub_latest(conn, exclusion_log_path)
     counts["latest_flagged"] -= counts["stubs_dropped"]
-    print(f"\n  Pass E: {counts['stubs_dropped']} latest rows declaring nothing unflagged")
+    print(f"\n  Pass E: {counts['stubs_dropped']} latest rows declaring no vocabulary unflagged")
 
     # ---- Home registry -------------------------------------------------
     counts["home_registry_moved"] = assign_home_registries(conn)
@@ -889,13 +890,13 @@ def unify_latest_by_iri(
 
 
 # ---------------------------------------------------------------------------
-# Pass E: an ontology declares something
+# Pass E: an ontology declares a vocabulary
 # ---------------------------------------------------------------------------
 
 
 def drop_stub_latest(conn, exclusion_log: Path | None = None) -> int:
-    """Pass E. Unflag every latest row that declares no class, property,
-    individual or SKOS concept (``_is_stub``); returns the rows unflagged.
+    """Pass E. Unflag every latest row that declares no class, property or
+    SKOS concept (``_is_stub``); returns the rows unflagged.
     Each is logged to *exclusion_log* when given."""
     from .db import _now
 
@@ -918,9 +919,9 @@ def drop_stub_latest(conn, exclusion_log: Path | None = None) -> int:
             log_dedup_exclusion(
                 exclusion_log,
                 row["source_id"],
-                "pass_e_declares_nothing",
-                f"no class, property, individual or concept (triple_count="
-                f"{row['triple_count']}), so not counted as an ontology",
+                "pass_e_declares_no_vocabulary",
+                f"no class, property or concept (triple_count={row['triple_count']}, "
+                f"individuals={row['individual_count']}), so not counted as an ontology",
             )
     conn.commit()
     return len(stubs)

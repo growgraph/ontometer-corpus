@@ -69,6 +69,7 @@ from ontometer_corpus.ontology_metrics import (
     logical_namespaces,
     structural_population,
 )
+from ontometer_corpus.paper import github_ontologies as github_inputs
 from ontometer_corpus.paper.comparators import LABELS, ReuseNetwork
 from ontometer_corpus.paper.comparators import load as load_comparators
 from ontometer_corpus.paper.figstyle import (
@@ -102,6 +103,11 @@ from ontometer_corpus.paper.figstyle import (
     style,
     tint,
 )
+from ontometer_corpus.paper.iri_resolution import fig_iri_resolution, iri_stats
+from ontometer_corpus.paper.outside_vocabularies import fig_outside, outside_stats
+from ontometer_corpus.paper.reuse_kinds import hub_kinds_table, reuse_kind_stats
+from ontometer_corpus.paper.structure import fig_position, fig_structure, structure_stats
+from ontometer_corpus.paper.upkeep import fig_upkeep, upkeep_stats
 from ontometer_corpus.paths import CorpusPaths, corpus_paths
 from ontometer_corpus.versions import family_key
 
@@ -201,10 +207,14 @@ class Corpus:
         paths: CorpusPaths,
         comparators_dir: Path | None = None,
         github_dir: Path | None = None,
+        iris_dir: Path | None = None,
+        outside_dir: Path | None = None,
     ):
         self.paths = paths
         self.comparators_dir = comparators_dir
         self.github_dir = github_dir
+        self.iris_dir = iris_dir
+        self.outside_dir = outside_dir
         self.stats: dict[str, str] = {}
 
     @cached_property
@@ -212,7 +222,7 @@ class Corpus:
         """Sampled GitHub ontologies matched to the registries (``ontometer-corpus paper github``)."""
         if not self.github_dir:
             return None
-        return pd.read_parquet(self.github_dir / "github_ontologies.parquet")
+        return pd.read_parquet(self.github_dir / github_inputs.GITHUB_ONTOLOGIES)
 
     @cached_property
     def comparators(self) -> dict[str, ReuseNetwork]:
@@ -1722,7 +1732,7 @@ def fig_gaps(c: Corpus) -> plt.Figure:
                     )
         left += vals
     ax.set_xlim(0, 100)
-    ax.set_xlabel("% of ontologies with a class hierarchy")
+    ax.set_xlabel("% of ontologies that own a class hierarchy")
     _registry_axis(ax, order)
     ax.legend(
         handles=[Patch(facecolor=col, label=lab) for col, (_, lab) in zip(colors, GAP_POSITIONS)],
@@ -2178,8 +2188,8 @@ def _coverage_panel(
     c.stats["githubartifactcapture"] = fmt_pct((capture["kind"] != "ontology").mean() * 100)
     c.stats["githubcaptureyear"] = str(as_of.year)
     if c.github_dir is not None:
-        plan = pd.read_csv(c.github_dir / "plan.csv")
-        sampled = pd.read_csv(c.github_dir / "sample_enriched.csv")
+        plan = pd.read_csv(c.github_dir / github_inputs.PLAN)
+        sampled = pd.read_csv(c.github_dir / github_inputs.SAMPLE_ENRICHED)
         c.stats["githubindexed"] = fmt_int(plan["files"].sum())
         c.stats["githubsampled"] = fmt_int(len(sampled))
         c.stats["githubwithiri"] = fmt_int(sampled["iri"].notna().sum())
@@ -2249,7 +2259,7 @@ def _recall_stats(c: Corpus, coverage: float, as_of: pd.Timestamp) -> None:
     The worst case puts every unregistered ontology in an inactive repository and every
     registered one in an active repository, and corrects the observed coverage for both recalls.
     """
-    recall = pd.read_csv(c.github_dir / "recall.csv").dropna(subset=["found", "pushed"])
+    recall = pd.read_csv(c.github_dir / github_inputs.RECALL).dropna(subset=["found", "pushed"])
     recall["found"] = recall["found"].astype(bool)
     active = pd.to_datetime(recall["pushed"], utc=True).dt.year >= as_of.year - ACTIVE_YEARS
     found_active = recall.loc[active, "found"].mean()
@@ -2265,7 +2275,7 @@ def _recall_stats(c: Corpus, coverage: float, as_of: pd.Timestamp) -> None:
 
 def _signal_stats(c: Corpus, as_of: pd.Timestamp) -> None:
     """Signs of LLM assistance among authored GitHub ontologies, in the capture year and before."""
-    sig = pd.read_csv(c.github_dir / "signals.csv")
+    sig = pd.read_csv(c.github_dir / github_inputs.SIGNALS)
     now, before = sig[sig["year"] == as_of.year], sig[sig["year"] < as_of.year - 1]
     c.stats["githubaicommit"] = fmt_pct(now["commit_ai"].mean() * 100)
     c.stats["githubaicommitn"] = fmt_int(now["commit_ai"].sum())
@@ -2365,7 +2375,7 @@ def _divergence_panel(
         )
 
     authored = github[github["kind"] == "ontology"]
-    repos = pd.read_csv(c.github_dir / "baseline.csv").set_index("year")["repositories"]
+    repos = pd.read_csv(c.github_dir / github_inputs.BASELINE).set_index("year")["repositories"]
     series = {
         "registries": per_period(dated["year"]),
         "GitHub ontologies": per_period(authored["first_commit"].dt.year, authored["weight"]),
@@ -2864,7 +2874,7 @@ def hub_table(c: Corpus, n: int = 10) -> str:
     )
 
 
-FIGURES: dict[str, Callable[[Corpus], plt.Figure]] = {
+FIGURES: dict[str, Callable[[Corpus], plt.Figure | None]] = {
     "corpus_composition": fig_corpus_composition,
     "reuse_network": fig_reuse_network,
     "poincare_gt": fig_poincare_gt,
@@ -2881,18 +2891,28 @@ FIGURES: dict[str, Callable[[Corpus], plt.Figure]] = {
     "extremes": fig_extremes,
     "births": fig_births,
     "cohorts": fig_cohorts,
+    "upkeep": fig_upkeep,
+    "structure": fig_structure,
+    "position": fig_position,
+    "iri_resolution": fig_iri_resolution,
+    "outside_vocabularies": fig_outside,
 }
+
+#: Figures drawn only when their input directory is given: name -> Corpus attribute.
+OPTIONAL_INPUTS = {"iri_resolution": "iris_dir", "outside_vocabularies": "outside_dir"}
 
 
 #: The figures the paper includes. Every function in FIGURES still runs, because most
 #: compute numbers the text quotes, but only these are written unless --only names others.
 PUBLISHED = (
     "births",
-    "cohorts",
-    "poincare_gt",
-    "extremes",
     "gaps",
     "inequality",
+    "upkeep",
+    "structure",
+    "position",
+    "iri_resolution",
+    "extremes",
 )
 
 
@@ -2952,6 +2972,22 @@ def _write_stats(path: Path, stats: dict[str, str]) -> None:
     help="Directory of the GitHub ontology sample (``ontometer-corpus paper github analyse``); without "
     "it the births figure has no registry-coverage panel.",
 )
+@click.option(
+    "--iris",
+    "iris_dir",
+    type=click.Path(file_okay=False, exists=True, path_type=Path),
+    default=None,
+    help="Directory holding iri_resolution.parquet (``paper iris``); without it the IRI "
+    "resolution figure and numbers are skipped.",
+)
+@click.option(
+    "--outside",
+    "outside_dir",
+    type=click.Path(file_okay=False, exists=True, path_type=Path),
+    default=None,
+    help="Directory holding outside_review.csv; without it the outside-vocabularies "
+    "figure and numbers are skipped.",
+)
 @corpus_paths
 def main(
     out: Path,
@@ -2959,18 +2995,26 @@ def main(
     write_stats: bool | None,
     comparators_dir: Path | None,
     github_dir: Path | None,
+    iris_dir: Path | None,
+    outside_dir: Path | None,
     paths: CorpusPaths,
 ) -> None:
     """Draw the publication figures and write their numbers as LaTeX macros."""
     style()
     out.mkdir(parents=True, exist_ok=True)
-    corpus = Corpus(paths, comparators_dir, github_dir)
-    names = list(only) or list(FIGURES)
+    corpus = Corpus(paths, comparators_dir, github_dir, iris_dir, outside_dir)
+    names = [n for n in (only or FIGURES) if getattr(corpus, OPTIONAL_INPUTS.get(n, ""), True)]
     written = set(only) or set(PUBLISHED)
+    if outside_dir is not None and not only:
+        written.add("outside_vocabularies")
+    saved = 0
     for name in names:
         fig = FIGURES[name](corpus)
+        if fig is None:
+            continue
         if name in written:
             save(fig, out, name)
+            saved += 1
             print(f"  {name}")
         plt.close(fig)
     # Drawn figures may not have touched the network; its one number belongs in stats.tex.
@@ -2982,7 +3026,15 @@ def main(
     mixing_stats(corpus)
     gap_stats(corpus)
     births_stats(corpus)
+    upkeep_stats(corpus)
+    reuse_kind_stats(corpus)
+    structure_stats(corpus)
+    if iris_dir is not None:
+        iri_stats(corpus)
+    if outside_dir is not None:
+        outside_stats(corpus)
     hubs = hub_table(corpus)
+    hubkinds = hub_kinds_table(corpus)
     networks = comparator_table(corpus) if corpus.comparators else None
     registries = registry_table(corpus)
     commit = _corpus_commit(paths.corpus_dir)
@@ -2991,12 +3043,13 @@ def main(
     if write_stats if write_stats is not None else not only:
         _write_stats(out / "stats.tex", corpus.stats)
         (out / "hubs.tex").write_text(hubs + "\n")
+        (out / "hubkinds.tex").write_text(hubkinds + "\n")
         (out / "registries.tex").write_text(registries + "\n")
         if networks:
             (out / "comparators.tex").write_text(networks + "\n")
-        print(f"  stats.tex ({len(corpus.stats)} numbers), hubs.tex")
+        print(f"  stats.tex ({len(corpus.stats)} numbers), hubs.tex, hubkinds.tex")
     print(
-        f"Corpus: {paths.corpus_dir} @ {commit or 'unknown revision'}; wrote {len(written)} figures to {out}"
+        f"Corpus: {paths.corpus_dir} @ {commit or 'unknown revision'}; wrote {saved} figures to {out}"
     )
 
 

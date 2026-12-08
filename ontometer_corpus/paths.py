@@ -46,8 +46,8 @@ STRUCTURE_VERSION = 1
 ROLES_VERSION = 1
 
 
-class MissingStore(RuntimeError):
-    """Raised when an operation needs the raw files and none is configured."""
+class MissingStore(click.UsageError):
+    """Raised when an operation needs the raw files and none is configured; a click command exits 2."""
 
 
 class MissingCorpus(click.UsageError):

@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import random
 import re
 import sqlite3
@@ -74,6 +75,22 @@ import requests
 from rdflib import OWL, RDF, Graph, URIRef
 
 from ontometer_corpus.pipeline.dedup import ontology_key
+
+#: Files under ``--dir`` that the paper's figures read; ``paper ancillary`` archives the same set.
+GITHUB_ONTOLOGIES = "github_ontologies.parquet"
+PLAN = "plan.csv"
+SAMPLE_ENRICHED = "sample_enriched.csv"
+RECALL = "recall.csv"
+SIGNALS = "signals.csv"
+BASELINE = "baseline.csv"
+PAPER_INPUTS: tuple[str, ...] = (
+    GITHUB_ONTOLOGIES,
+    PLAN,
+    SAMPLE_ENRICHED,
+    RECALL,
+    SIGNALS,
+    BASELINE,
+)
 
 #: File type -> code-search query; each finds files declaring an ontology.
 FILE_TYPES = {
@@ -160,7 +177,10 @@ class Cache:
         return json.loads(p.read_text()) if p.exists() else None
 
     def put(self, key: str, value) -> None:
-        self.path(key).write_text(json.dumps(value))
+        target = self.path(key)
+        tmp = target.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(value))
+        os.replace(tmp, target)
 
 
 def search_count(cache: Cache, query: str) -> int:

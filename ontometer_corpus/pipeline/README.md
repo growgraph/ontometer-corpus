@@ -310,10 +310,10 @@ considers only rows not marked by an earlier pass in that run.
    `.../obo/TEMP.owl`), every row with it gets `shared_iri = 1`: the IRI identifies none of
    them, and network nodes use `row:<id>` instead. The IRI evidence reads the sidecars, so
    Pass D needs `--store`; without it, it is skipped with a warning.
-6. **Pass E, an ontology declares something.** A latest row declaring no class, property,
-   individual or SKOS concept (an import-only aggregator, an empty submission, a failed
-   conversion) loses `is_latest_version` and is listed in `dedup_exclusions.log`: it is a
-   pointer, not an ontology.
+6. **Pass E, an ontology declares a vocabulary.** A latest row declaring no class, property
+   or SKOS concept (an import-only aggregator, an empty submission, a failed conversion, a
+   file of instance data only) loses `is_latest_version` and is listed in
+   `dedup_exclusions.log`: it is not an ontology. Individuals alone do not count.
 
 In each group the canonical row is the one with the most triples, then the earliest
 retrieval, then the lowest row id; no registry is treated as more authoritative. Duplicates
