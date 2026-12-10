@@ -8,6 +8,10 @@ reads.
 
 ## [Unreleased]
 
+## [0.2.0]
+
+Reads table format 1 (`corpus-2026-08.1` and later).
+
 ### Changed
 
 - Dedup Pass E counts only classes, properties and SKOS concepts: a file declaring individuals alone is no longer an ontology, and a copy declaring vocabulary is preferred over one that declares none.

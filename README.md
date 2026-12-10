@@ -320,8 +320,10 @@ of the crawl; `.N` marks a later derivation of the same crawl), named with their
 `data/release.toml`, and archived on Zenodo: [10.5281/zenodo.24404202](https://doi.org/10.5281/zenodo.24404202) resolves to the
 latest release, and each release has its own DOI (`corpus-2026-08.1`:
 [10.5281/zenodo.24573666](https://doi.org/10.5281/zenodo.24573666); `corpus-2026-08`:
-[10.5281/zenodo.24404203](https://doi.org/10.5281/zenodo.24404203)). `corpus-2026-08.1` is the
-same crawl with revised deduplication. Name the
+[10.5281/zenodo.24404203](https://doi.org/10.5281/zenodo.24404203)). `corpus-2026-08.1` and
+`corpus-2026-08.2` are the same crawl with revised deduplication; in `corpus-2026-08.2` a file
+that declares only individuals, with no classes, properties or SKOS concepts, is no longer an
+ontology, and a copy that declares vocabulary is preferred over one that declares none. Name the
 commit or tag when you report results, and the `ontometer-corpus` version that read it. Package
 releases are tagged `vX.Y.Z` and listed in [CHANGELOG.md](CHANGELOG.md), with the table format each
 reads; the loaders refuse tables of another format.

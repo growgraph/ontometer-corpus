@@ -32,7 +32,7 @@ license-files = ["LICENSE", "NOTICE"]
 name = "ontometer-corpus"
 readme = "README.md"
 requires-python = ">=3.11"
-version = "0.1.0"
+version = "0.2.0"
 
 [project.optional-dependencies]
 # Read the tables and the dependency network, and build the G(t) view from them
