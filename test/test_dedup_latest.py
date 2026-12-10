@@ -441,13 +441,15 @@ def test_unreadable_or_absent_sidecar_reads_as_no_evidence(tmp_path: Path) -> No
     assert entities(None) is None
 
 
-def test_a_release_of_typed_individuals_only_is_not_a_stub(tmp_path: Path) -> None:
+def test_a_release_declaring_vocabulary_beats_a_newer_one_of_individuals_only(
+    tmp_path: Path,
+) -> None:
     conn = get_connection(tmp_path / "corpus.db")
     create_schema(conn)
     _release(conn, "lov:o::v1", "2013-01-01", classes=1)
     _release(conn, "lov:o::v2", "2014-01-01", individuals=5000)
     mark_latest_versions(conn)
-    assert _latest(conn) == ["lov:o::v2"]
+    assert _latest(conn) == ["lov:o::v1"]
 
 
 def test_pass_d_ranks_a_canonical_copy_by_its_newest_duplicates_date(tmp_path: Path) -> None:
@@ -612,7 +614,7 @@ def test_identical_schema_sets_of_different_thesauri_stay_apart(tmp_path: Path) 
     assert unify_latest_by_iri(conn, lambda h: None) == (0, 0, 0)
 
 
-def test_latest_rows_declaring_nothing_are_not_ontologies(tmp_path: Path) -> None:
+def test_latest_rows_declaring_no_vocabulary_are_not_ontologies(tmp_path: Path) -> None:
     from ontometer_corpus.pipeline.dedup import drop_stub_latest
 
     conn = get_connection(tmp_path / "corpus.db")
@@ -620,12 +622,14 @@ def test_latest_rows_declaring_nothing_are_not_ontologies(tmp_path: Path) -> Non
     _release(conn, "lov:o::v1", "2013-01-01", classes=3)
     _release(conn, "lov:p::v1", "2013-01-01")
     _release(conn, "lov:q::v1", "2013-01-01", concepts=4)
+    _release(conn, "lov:r::v1", "2013-01-01", individuals=2)
     conn.execute("UPDATE corpus_registry SET is_latest_version = 1")
     log = tmp_path / "excl.log"
 
-    assert drop_stub_latest(conn, log) == 1
+    assert drop_stub_latest(conn, log) == 2
     assert _latest(conn) == ["lov:o::v1", "lov:q::v1"]
     assert "lov:p::v1" in log.read_text()
+    assert "lov:r::v1" in log.read_text()
 
 
 def test_a_copy_of_an_earlier_release_joins_its_family(tmp_path: Path) -> None:

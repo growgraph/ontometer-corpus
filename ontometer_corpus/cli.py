@@ -111,6 +111,11 @@ PAPER_COMMANDS: dict[str, tuple[str, str, str]] = {
         "main",
         "Figures, tables and \\stat macros of the paper.",
     ),
+    "ancillary": (
+        "ontometer_corpus.paper.ancillary",
+        "main",
+        "Collect the inputs a paper's numbers rest on, with a manifest.",
+    ),
     "dedup-audit": (
         "ontometer_corpus.paper.dedup_audit",
         "main",
@@ -120,6 +125,16 @@ PAPER_COMMANDS: dict[str, tuple[str, str, str]] = {
         "ontometer_corpus.paper.comparators",
         "main",
         "Fetch and summarise the comparator reuse networks.",
+    ),
+    "iris": (
+        "ontometer_corpus.paper.iri_resolution",
+        "main",
+        "Check whether ontology IRIs resolve, dated.",
+    ),
+    "outside": (
+        "ontometer_corpus.paper.outside_vocabularies",
+        "main",
+        "List and review the vocabularies no registry holds.",
     ),
     "github": (
         "ontometer_corpus.paper.github_ontologies",

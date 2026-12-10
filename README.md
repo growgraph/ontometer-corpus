@@ -261,9 +261,9 @@ named by the SHA-256 of its bytes, `objects/<first two hex>/<file_hash><ext>`, t
 as `retrieved_file`. `objects.tsv` lists every file this corpus version refers to, so a store can
 be checked against it.
 
-- The files whose declared licence allows redistribution (`redistribution.yaml`) are published
-  as the Hugging Face dataset
-  [`growgraph/ontometer-corpus`](https://huggingface.co/datasets/growgraph/ontometer-corpus).
+- The files whose declared licence allows redistribution (`redistribution.yaml`) are to be
+  published as the Hugging Face dataset `growgraph/ontometer-corpus`; that dataset is not
+  public yet.
 - The others are fetched again from their `canonical_url`, and kept only if the bytes still
   match `file_hash`.
 
@@ -318,7 +318,8 @@ exactly what was captured, and when.
 A corpus version is a commit of this repository; table releases are `corpus-YYYY-MM` tags (the month
 of the crawl; `.N` marks a later derivation of the same crawl), named with their table format in
 `data/release.toml`, and archived on Zenodo: [10.5281/zenodo.24404202](https://doi.org/10.5281/zenodo.24404202) resolves to the
-latest release, and each release has its own DOI (`corpus-2026-08`:
+latest release, and each release has its own DOI (`corpus-2026-08.1`:
+[10.5281/zenodo.24573666](https://doi.org/10.5281/zenodo.24573666); `corpus-2026-08`:
 [10.5281/zenodo.24404203](https://doi.org/10.5281/zenodo.24404203)). `corpus-2026-08.1` is the
 same crawl with revised deduplication. Name the
 commit or tag when you report results, and the `ontometer-corpus` version that read it. Package

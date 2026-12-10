@@ -11,8 +11,8 @@ machine resolves on another. `file_hash` is the SHA-256 of the raw bytes, and
 `corpus/objects.tsv` lists hash, size and path of every object the corpus references, so a
 store can be checked against any tracked version of the corpus.
 
-`ontometer-corpus store` (the `store` extra) exchanges the store with a Hugging Face dataset. The
-public dataset holds the files whose declared licence allows redistribution; the others are
+`ontometer-corpus store` (the `store` extra) exchanges the store with a Hugging Face dataset (the
+public one, `growgraph/ontometer-corpus`, is not published yet). The public dataset holds the files whose declared licence allows redistribution; the others are
 fetched from their sources and kept only if the bytes are unchanged:
 
 ```bash
@@ -136,7 +136,7 @@ reads it.
   latest row (dedup Pass D; an IRI is matched without its scheme or trailing `/` / `#`, so
   `http://schema.org/` and `https://schema.org` are one ontology, and copies declaring an
   identical class and property set are one ontology whatever their IRIs). A latest row that
-  declares nothing is not an ontology (dedup Pass E). The `registry` column of
+  declares no class, property or SKOS concept is not an ontology (dedup Pass E). The `registry` column of
   these tables is the ontology's *home registry* (`corpus_registry.home_registry`,
   `ontometer_corpus.registries`): `OBO` for an OBO PURL, otherwise the first registry in
   `REGISTRY_PRIORITY` that holds a copy. `source_registry` only records which registry the
