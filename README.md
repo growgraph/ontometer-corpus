@@ -94,7 +94,9 @@ G = load_network("ontometer-corpus/data")  # networkx.MultiDiGraph
 | `abstractness_growth.parquet` | ontology | Birth, first specialisation and dependency counts under two dating rules (`*_bounded`, `*_first_evidence`) |
 | `dating_cache.jsonl` | lookup | Cached web-archive and Wikidata answers behind `ontology_dates`, so dating reruns offline |
 | `redistribution.yaml` | — | Which declared licences allow the raw files to be republished |
-| `dedup_review.csv` | pair of copies | Hand verdicts (`same`, `part` for a module or variant, `distinct`) on the merges deduplication made that the registries' names do not confirm, and on pairs it kept apart that share an acronym, title or ontology IRI; `ontometer-corpus paper dedup-audit` scores deduplication against them |
+| `dedup_review.csv` | pair of copies | Verdicts (`same`, `part` for a module or variant, `distinct`) on the merges deduplication made that the registries' names do not confirm, and on pairs it kept apart that share an acronym, title or ontology IRI. Drafted by an LLM; `ontometer-corpus paper dedup-audit` scores deduplication against them |
+| `dedup_review_llm.csv` | pair of copies | The LLM's verdicts as first drafted, kept for comparison with the authors'; currently the same as `dedup_review.csv` |
+| `dedup_review_blind.csv` | pair of copies | The authors' own verdicts on the same pairs, made without seeing the LLM's, with the evidence they were shown. Each pair was judged by one author |
 | `zenodo.yaml` | — | Metadata for the archived release of the raw files |
 
 Definitions of the abstractness and dependency measures:
@@ -178,9 +180,20 @@ for n in corpus:
 ```
 
 or read `ontology_metrics.parquet`, which already joins them per node.
-`ontometer_corpus.ontology_metrics.load_views` builds the network as those metrics are measured
-on it: SKOS-dominated sources removed, a full and a logical-reuse view, every edge weighted by
-how rare its target is (`idf_weight`).
+
+**The networks of the paper.** The recipes above keep all 2,084 ontologies. The paper, and the
+network metrics in `ontology_metrics.parquet`, leave out the 125 SKOS-dominated sources, so their
+networks are smaller. `load_views` builds them, with every edge weighted by how rare its target is
+(`idf_weight`):
+
+```python
+from ontometer_corpus.ontology_metrics import load_views
+from ontometer_corpus.paths import CorpusPaths
+
+views = load_views(CorpusPaths.resolve("ontometer-corpus/data"))
+views.g_all   # N, the full network: 12,186 nodes, 37,829 edges
+views.g       # N_L, the logical-reuse view: 4,443 nodes, 11,068 edges
+```
 
 ## The specialisation network, and G(t)
 
@@ -346,10 +359,11 @@ exactly what was captured, and when.
 A corpus version is a commit of this repository; table releases are `corpus-YYYY-MM` tags (the month
 of the crawl; `.N` marks a later derivation of the same crawl), named with their table format in
 `data/release.toml`, and archived on Zenodo: [10.5281/zenodo.24404202](https://doi.org/10.5281/zenodo.24404202) resolves to the
-latest release, and each release has its own DOI (`corpus-2026-08.1`:
+latest release, and each release has its own DOI (`corpus-2026-08.2`:
+[10.5281/zenodo.25065518](https://doi.org/10.5281/zenodo.25065518); `corpus-2026-08.1`:
 [10.5281/zenodo.24573666](https://doi.org/10.5281/zenodo.24573666); `corpus-2026-08`:
-[10.5281/zenodo.24404203](https://doi.org/10.5281/zenodo.24404203)). `corpus-2026-08.1` is the
-same crawl with revised deduplication. Name the
+[10.5281/zenodo.24404203](https://doi.org/10.5281/zenodo.24404203)). `corpus-2026-08.1` and
+`corpus-2026-08.2` are the same crawl with revised deduplication. Name the
 commit or tag when you report results, and the `ontometer-corpus` version that read it. Package
 releases are tagged `vX.Y.Z` and listed in [CHANGELOG.md](CHANGELOG.md), with the table format each
 reads; the loaders refuse tables of another format.
