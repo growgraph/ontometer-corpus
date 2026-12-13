@@ -74,7 +74,7 @@ object store (`$ONTOMETER_STORE`), which is too large for a repository.
 | 3 · Hierarchy metrics | `ontometer-corpus structural-metrics` | `corpus.db`, `cache/structure/` | `structural_metrics.parquet` | yes |
 | 3 · Metric table | `ontometer-corpus ontology-metrics` | `corpus.db`, stage 3 tables | `ontology_metrics.parquet` | no |
 | 4 · Roles | `ontometer-corpus entity-roles` | `corpus.db`, `objects/` | `cache/roles/`, `cache/roles_summary.parquet` | yes |
-| 4 · Term network | `ontometer-corpus entity-network` | `corpus.db`, network nodes, `cache/structure/`, `cache/roles/` | `cache/entity_{ontologies,terms,edges,docs,labels}.parquet` | yes |
+| 4 · Term network | `ontometer-corpus entity-network` | `corpus.db`, network nodes, `cache/structure/`, `cache/roles/` | `cache/entity_{ontologies,terms,edges,docs,labels}.parquet`, `term_dag_{nodes,edges}.parquet` | yes |
 | 4 · Abstractness | `ontometer-corpus abstractness` | `cache/entity_*` | `cache/entity_abstractness.parquet`, `ontology_abstractness.parquet` | yes |
 | 4 · Release panel | `ontometer-corpus panel select`, then `measure` | `corpus.db`, `cache/entity_*`, `cache/structure/`, `cache/roles/` | `cache/panel_releases.parquet`, `abstractness_panel.parquet` | yes |
 | 4 · Dates | `ontometer-corpus dates` | `corpus.db`, `cache/entity_ontologies.parquet`, web archive, Wikidata | `ontology_dates.parquet`, `dating_cache.jsonl` | yes |
@@ -110,6 +110,8 @@ There are exactly **two** input locations, and every other path is derived from 
 ├── ontology_dates.parquet
 ├── dating_cache.jsonl
 ├── ontology_specialisations.parquet
+├── term_dag_nodes.parquet
+├── term_dag_edges.parquet
 ├── abstractness_growth.parquet        ../_parse_scratch/   (next to the store; temporary)
 ├── fetch_failures.log
 └── dedup_exclusions.log
@@ -135,14 +137,15 @@ that could be rebuilt:
 | `network_*.parquet` | `corpus.db` plus structural sidecars and `namespace_usage.parquet`, in seconds |
 | `ontology_metrics.parquet` | `corpus.db` plus the stage 3 tables, in seconds |
 | `structural_metrics.parquet`, `term_coupling.parquet`, `namespace_usage.parquet` | the object store, by re-reading every file |
-| `ontology_abstractness`, `abstractness_panel`, `ontology_dates`, `ontology_specialisations`, `abstractness_growth` | the object store (stage 4); `ontology_dates` also needs the web archive and Wikidata |
+| `term_dag_*.parquet`, `ontology_abstractness`, `abstractness_panel`, `ontology_dates`, `ontology_specialisations`, `abstractness_growth` | the object store (stage 4); `ontology_dates` also needs the web archive and Wikidata |
 
 **The corpus cannot be re-fetched into existence.** Registries go offline and come back, move
 hosts, and drop or add ontologies, and download URLs stop resolving. A crawl run today
 produces a *different* corpus, not this one. These files are the primary record.
 
 Entity-level tables run to millions of rows, so they stay under `$ONTOMETER_STORE/cache/`;
-only per-ontology and per-release tables are tracked.
+only per-ontology and per-release tables are tracked, and T, the term subsumption DAG, so that
+all three networks can be read without the raw files.
 
 ### What the tracked artifacts leave out
 

@@ -217,3 +217,12 @@ def classify_edges(onto: int, home_child: np.ndarray, home_parent: np.ndarray) -
     kind[own & (home_parent != onto)] = EDGE_OWN_FOREIGN
     kind[~own & (home_parent == onto)] = EDGE_BRIDGE
     return kind
+
+
+def in_term_dag(kind: np.ndarray, home_child: np.ndarray) -> np.ndarray:
+    """Which asserted edges belong to T, the corpus-wide term subsumption DAG.
+
+    T keeps own and bridge edges, and copies whose child no corpus ontology owns:
+    for those terms the copies are the only evidence of their hierarchy.
+    """
+    return (kind != EDGE_COPY) | (home_child == EXTERNAL)

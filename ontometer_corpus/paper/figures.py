@@ -47,6 +47,7 @@ import networkx as nx
 import numpy
 import pandas as pd
 import powerlaw
+import pyarrow.parquet as pq
 import seaborn as sns
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LogNorm
@@ -57,7 +58,6 @@ from scipy.spatial import ConvexHull
 
 from ontometer_corpus.dating import dating_consistency
 from ontometer_corpus.growth_network import build_viz, load_tracked
-from ontometer_corpus.network.entities import EDGE_COPY, EXTERNAL
 from ontometer_corpus.network.hyperbolic import poincare_radius
 from ontometer_corpus.ontology_metrics import (
     SKOS_DOMINATED_KINDS,
@@ -2668,21 +2668,14 @@ def _multi_registry_ontologies(c: Corpus) -> int:
 
 
 def term_graph_stats(c: Corpus) -> None:
-    """Nodes and edges of T, built as ``ontometer-corpus abstractness`` builds it, when the store is given.
+    """Nodes and edges of T, from ``term_dag_{nodes,edges}.parquet``.
 
-    T keeps own and bridge edges, and copies whose child no corpus ontology owns, each
-    (child, parent) pair once. Its entity tables live in the store's cache, not the corpus.
+    The edge table has one row per asserting ontology; T's edges are its distinct
+    ``(child, parent)`` pairs.
     """
-    if c.paths.store_dir is None:
-        return
-    cache = c.paths.cache_dir
-    home = pd.read_parquet(cache / "entity_terms.parquet", columns=["home"])["home"].to_numpy()
-    edges = pd.read_parquet(cache / "entity_edges.parquet", columns=["child", "parent", "kind"])
-    keep = (edges["kind"].to_numpy() != EDGE_COPY) | (home[edges["child"].to_numpy()] == EXTERNAL)
-    kept = edges.loc[keep, ["child", "parent"]].drop_duplicates()
-    nodes = numpy.unique(numpy.concatenate([kept["child"].to_numpy(), kept["parent"].to_numpy()]))
-    c.stats["tdagnodes"] = fmt_int(len(nodes))
-    c.stats["tdagedges"] = fmt_int(len(kept))
+    edges = pd.read_parquet(c.paths.term_dag_edges_path, columns=["child", "parent"])
+    c.stats["tdagnodes"] = fmt_int(pq.ParquetFile(c.paths.term_dag_nodes_path).metadata.num_rows)
+    c.stats["tdagedges"] = fmt_int(len(edges.drop_duplicates()))
 
 
 def network_stats(c: Corpus) -> None:

@@ -26,6 +26,11 @@ Writes, under ``$ONTOMETER_STORE/cache/``:
                                uses and in which roles (bit flags below)
     entity_labels.parquet      (onto, term, label)
 
+and, under ``<corpus>/``, T, the term subsumption DAG, beside the other two networks:
+
+    term_dag_nodes.parquet     term id, IRI, home ontology (``onto``, -1 if none)
+    term_dag_edges.parquet     (onto, child, parent, kind) per asserted edge of T
+
 Flag bits in entity_docs: 1 declared class, 2 declared individual,
 4 declared property, 8 class role, 16 instance role. Where no role table
 exists (the file exceeded the role pass's size guard, or failed it), roles are
@@ -53,6 +58,7 @@ from ontometer_corpus.network.entities import (
     EXTERNAL,
     Claimant,
     classify_edges,
+    in_term_dag,
     pick_home,
 )
 from ontometer_corpus.paths import CorpusPaths, corpus_paths
@@ -319,6 +325,36 @@ def build(paths: CorpusPaths) -> None:
             out / "entity_labels.parquet", index=False
         )
     print(f"Wrote entity tables to {out}  ({time.time() - t0:.0f}s)")
+    write_term_dag(paths, names, term_home, edges)
+
+
+def write_term_dag(
+    paths: CorpusPaths, names: list[str], term_home: np.ndarray, edges: pd.DataFrame
+) -> None:
+    """Write T to the corpus: its terms, and its edges with the ontology asserting each.
+
+    The distinct ``(child, parent)`` pairs of the edge table are T; the ``onto`` and
+    ``kind`` columns keep who asserted each edge, and with what authority.
+    """
+    keep = in_term_dag(edges["kind"].to_numpy(), term_home[edges["child"].to_numpy()])
+    t_edges = edges.loc[keep, ["onto", "child", "parent", "kind"]].sort_values(
+        ["child", "parent", "onto"], ignore_index=True
+    )
+    nodes = np.unique(np.concatenate([t_edges["child"].to_numpy(), t_edges["parent"].to_numpy()]))
+    pq.write_table(
+        pa.table(
+            {
+                "term": nodes,
+                "iri": [names[i] for i in nodes],
+                "home": term_home[nodes],
+            }
+        ),
+        paths.term_dag_nodes_path,
+        compression="zstd",
+    )
+    t_edges.to_parquet(paths.term_dag_edges_path, index=False, compression="zstd")
+    n_pairs = len(t_edges[["child", "parent"]].drop_duplicates())
+    print(f"Wrote T: {len(nodes):,} terms, {n_pairs:,} edges to {paths.corpus_dir}")
 
 
 @click.command()

@@ -119,6 +119,16 @@ class CorpusPaths:
         return self.corpus_dir / "ontology_specialisations.parquet"
 
     @property
+    def term_dag_nodes_path(self) -> Path:
+        """Terms of T, the term subsumption DAG, with their home ontology."""
+        return self.corpus_dir / "term_dag_nodes.parquet"
+
+    @property
+    def term_dag_edges_path(self) -> Path:
+        """Asserted subclass edges of T, one row per asserting ontology, with edge authority."""
+        return self.corpus_dir / "term_dag_edges.parquet"
+
+    @property
     def objects_index_path(self) -> Path:
         """One line per referenced object: hash, size, store-relative path."""
         return self.corpus_dir / "objects.tsv"
@@ -149,8 +159,9 @@ class CorpusPaths:
 
         Per-file sidecars and role tables, and the entity-level tables, which
         run to millions of rows — one per term, per role, per edge — and so stay
-        out of the corpus, which only holds per-ontology tables small enough to
-        commit.
+        out of the corpus. The one exception is T, the term subsumption DAG,
+        which the corpus holds as ``term_dag_{nodes,edges}.parquet`` beside the
+        other two networks.
         """
         return self.require_store_dir() / "cache"
 

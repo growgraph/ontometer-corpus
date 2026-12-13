@@ -14,6 +14,10 @@ reads.
 
 ### Added
 
+- T, the term subsumption DAG, is a corpus table beside the other two networks:
+  `ontometer-corpus entity-network` writes `term_dag_nodes.parquet` and `term_dag_edges.parquet`
+  to the corpus directory, and `paper figures` reads the size of T from them instead of the
+  store's cache.
 - `paper iris`: check whether each IRI an ontology declares resolves, and in which format; the table keeps each redirect chain, and timeouts and rate limits are reported apart from failures.
 - `paper outside`: review the vocabularies that no registry holds; the sheet records who drafted and who confirmed each verdict, and `sheet` keeps an existing sheet unless given `--force`.
 - `paper ancillary`: archive the inputs a paper's numbers rest on (every GitHub table the figures read, the review sheet with `--outside`, comparator snapshots up to `--limit-mb`, default 30), with a manifest of sources and hashes.

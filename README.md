@@ -22,6 +22,7 @@ The raw ontology files are **not** in this repository (see [The raw files](#the-
 - [How the tables join](#how-the-tables-join)
 - [The dependency network](#the-dependency-network)
 - [The specialisation network, and G(t)](#the-specialisation-network-and-gt)
+- [The term subsumption DAG, T](#the-term-subsumption-dag-t)
 - [The registry database, `corpus.db`](#the-registry-database-corpusdb)
 - [The raw files](#the-raw-files)
 - [The package](#the-package)
@@ -84,6 +85,8 @@ G = load_network("ontometer-corpus/data")  # networkx.MultiDiGraph
 | `structural_metrics.parquet` | file | Shape of the class hierarchy: roots, depth (mean, max, histogram), branching, multiple inheritance, orphans, cycles |
 | `ontology_metrics.parquet` | ontology | One wide table joining the above: counts, hierarchy shape, coupling and position in the reuse network (degrees, PageRank, betweenness, IDF-weighted reuse). Indexed by network `node` |
 | `ontology_abstractness.parquet` | ontology (release family) | Term-based abstractness: `A_local`, `A_global`, `A_class`; dependency metrics `Ca`, `Ce`, `I`, `D`; `layer`, reuse `community`; population flags `subject`, `kb_like`, `flat`. Index `onto` (0..n-1) |
+| `term_dag_nodes.parquet` | term | Terms of **T**, the corpus-wide term subsumption DAG: integer `term` id, `iri`, and `home`, the `onto` that owns the term's namespace (-1 when no corpus ontology does) |
+| `term_dag_edges.parquet` | (onto, child, parent) | Asserted `subClassOf` edges of T between `term` ids, one row per ontology `onto` asserting it, with its authority `kind` (0 own-internal, 1 own-foreign, 2 bridge, 3 copy). The distinct (child, parent) pairs are T |
 | `ontology_specialisations.parquet` | (child, parent) ontology pair | The **specialisation network**: the child asserts one of its classes under a class of the parent; `n_terms` such assertions; `panel_first`, the first release that asserts it where known |
 | `concept_redeclarations.parquet` | normalised class label | Labels declared as an own class in at least three home ontologies: `n_homes`, `n_terms`, and `cover`, the largest share of those declarations one common ancestor unites (copied edges left out), with that `best_common_ancestor` and `example_iris`. Matching is lexical |
 | `abstractness_panel.parquet` | release | Abstractness per release, for families with several dated releases, and how the hierarchy changed from the previous release |
@@ -110,7 +113,8 @@ Different tables count different things, so they carry different keys:
 | `source_id` | The registry's identifier of one submission, `<registry>:<acronym>::<submission>` | `manifest.jsonl`, `corpus.db`, `ontology_abstractness`, `abstractness_panel` |
 | family | `source_id` before the last `::` (`bp:PTO::355` → `bp:PTO`): all releases of one ontology | `family` columns of the abstractness, dates and growth tables |
 | `node_id` | Dependency-network node: the ontology IRI, `row:<id>` for a file without a usable IRI, `external:<iri>` for an external target | network tables, `ontology_metrics` (as `node`), `ontology_abstractness` (as `node_id`) |
-| `onto` | Position 0..n-1 in `ontology_abstractness`; `child`/`parent` in `ontology_specialisations` refer to it | abstractness and growth tables |
+| `onto` | Position 0..n-1 in `ontology_abstractness`; `child`/`parent` in `ontology_specialisations` refer to it | abstractness and growth tables, `term_dag_edges`, `home` in `term_dag_nodes` |
+| `term` | Integer id of a term in T; `child`/`parent` in `term_dag_edges` refer to it | `term_dag_nodes`, `term_dag_edges` |
 
 **Which rows are "the corpus".** `corpus.db` holds every file fetched. The analysis population
 is the rows with `is_latest_version = 1 AND parse_status = 'ok'`: one latest, parsed,
@@ -221,6 +225,30 @@ G_t.add_edges_from(net.dep.loc[arrival <= t, ["child", "parent"]].itertuples(ind
 Dated coverage is incomplete and uneven across registries (an undated ontology has a `NaN`
 birth); report it alongside any result over time. The interactive version is the
 [abstractness race](https://growgraph.github.io/ontometer-corpus/growth/).
+
+## The term subsumption DAG, T
+
+The finest of the three networks: term A → term B when some corpus ontology asserts
+`A subClassOf B`. It keeps the edges an ontology is entitled to assert (about its own terms, or
+placing another's term under its own) and leaves out copies of other ontologies' hierarchies,
+except for terms no corpus ontology owns, where the copies are the only evidence. The
+specialisation network above is T read at the level of ontologies: each own-foreign edge
+(`kind` 1) whose parent has a home counts once in `n_terms` of the pair (`onto`, the parent's
+`home`).
+
+```python
+nodes = pd.read_parquet("ontometer-corpus/data/term_dag_nodes.parquet")
+edges = pd.read_parquet("ontometer-corpus/data/term_dag_edges.parquet")
+
+pairs = edges[["child", "parent"]].drop_duplicates()       # T's edges
+T = nx.DiGraph()
+T.add_edges_from(pairs.itertuples(index=False))
+iri = nodes.set_index("term")["iri"]                        # term id -> IRI
+```
+
+T has millions of nodes: a `networkx` graph of all of it needs several GB of memory, so for
+closures over the whole DAG work on the integer arrays (`scipy.sparse` or the routines in
+`ontometer_corpus.metrics.abstractness`).
 
 ## The registry database, `corpus.db`
 
